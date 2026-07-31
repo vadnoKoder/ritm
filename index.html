@@ -482,6 +482,7 @@ function toggleExpand(id){if(expandedTasks.has(id))expandedTasks.delete(id);else
 /* render main */
 function render(){
   const app=document.getElementById('app');
+  const keepY=window.scrollY;
   app.innerHTML=`
     <div class="top">
       <div class="brand"><div class="spark">✦</div><div><h1>Ритм</h1><small>твой день по шагам</small></div></div>
@@ -505,7 +506,8 @@ function render(){
     <div class="weekdays">${WD.map(w=>`<div>${w}</div>`).join('')}</div>
     <div class="grid">${monthCells()}</div>
     ${inboxBlock()}`;
-  if(mainFocus){const el=document.getElementById(mainFocus);if(el)el.focus();mainFocus=null;}
+  if(keepY)window.scrollTo(0,keepY);
+  if(mainFocus){const el=document.getElementById(mainFocus);if(el){el.focus({preventScroll:true});if(el.setSelectionRange&&el.value!=null){const n=el.value.length;try{el.setSelectionRange(n,n);}catch(e){}}}mainFocus=null;}
   initInboxDnD();
 }
 function inboxCard(it){
@@ -642,6 +644,10 @@ function monthCells(){
 
 /* render day panel */
 function openDay(dk){
+  // запоминаем прокрутку списка, чтобы перерисовка того же дня не кидала наверх
+  const panelEl=document.getElementById('panel');
+  const prevList=panelEl.querySelector('.tasklist');
+  const keepScroll=(openDate===dk&&panelEl.classList.contains('open')&&prevList)?prevList.scrollTop:0;
   openDate=dk;
   const d=parseKey(dk),all=tasksFor(dk);
   const waitingTasks=all.filter(t=>t.waiting);
@@ -675,11 +681,14 @@ function openDay(dk){
       <button class="addbtn" onclick="submitAdd('${dk}')">+</button>
     </div><div class="addhint">Enter — добавить, Shift+Enter — новая строка. Время само сдвигается на +1 час.</div></div>`;
 
+  const newList=panelEl.querySelector('.tasklist');
+  if(newList&&keepScroll)newList.scrollTop=keepScroll;
+
   document.getElementById('scrim').classList.add('open');
-  document.getElementById('panel').classList.add('open');
+  panelEl.classList.add('open');
   initDayDnD(dk);
-  if(focusAfter){const el=document.getElementById(focusAfter);if(el){el.focus();}focusAfter=null;}
-  else setTimeout(()=>{const n=document.getElementById('addName');if(n&&window.innerWidth>560)n.focus();},220);
+  if(focusAfter){const el=document.getElementById(focusAfter);if(el){el.focus({preventScroll:true});if(el.setSelectionRange&&el.value!=null){const n=el.value.length;try{el.setSelectionRange(n,n);}catch(e){}}}focusAfter=null;}
+  else setTimeout(()=>{const n=document.getElementById('addName');if(n&&window.innerWidth>560)n.focus({preventScroll:true});},220);
 }
 function taskRow(dk,t){
   const cat=catById(t.category),exp=expandedTasks.has(t.id),canSub=!t.rec;

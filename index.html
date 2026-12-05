@@ -338,6 +338,7 @@ let focusAfter=null;
 let editingTaskId=null;
 let editingSubId=null;
 let editingCopilkaId=null;
+let addDraft='',inboxDraft='';
 
 function pad(n){return String(n).padStart(2,'0')}
 function keyOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -510,6 +511,7 @@ function render(){
     <div class="weekdays">${WD.map(w=>`<div>${w}</div>`).join('')}</div>
     <div class="grid">${monthCells()}</div>
     ${inboxBlock()}`;
+  const inbEl=document.getElementById('inboxInput');if(inbEl&&inboxDraft)inbEl.value=inboxDraft;
   if(keepY)window.scrollTo(0,keepY);
   if(mainFocus){const el=document.getElementById(mainFocus);if(el){el.focus({preventScroll:true});if(el.setSelectionRange&&el.value!=null){const n=el.value.length;try{el.setSelectionRange(n,n);}catch(e){}}}mainFocus=null;}
   initInboxDnD();
@@ -556,7 +558,7 @@ function inboxBlock(){
     <div class="inadd">
       <label class="catpick sm"><span class="picktext">${inboxCat==='__await'?'💳':catIcon(curCat)}</span>
         <select onchange="setInboxCat(this.value)">${catOptions}</select></label>
-      <textarea id="inboxInput" rows="2" placeholder="Запиши задачу/клиента и жми плюс…"
+      <textarea id="inboxInput" rows="2" placeholder="Запиши задачу/клиента и жми плюс…" oninput="inboxDraft=this.value"
         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();addInbox();}"></textarea>
       <button class="addbtn sm" onclick="addInbox()">+</button>
     </div>
@@ -612,7 +614,7 @@ function rebuildCopilkaFromDOM(){
 function addInbox(){const inp=document.getElementById('inboxInput');if(!inp||!inp.value.trim())return;
   const item={id:uid(),title:inp.value.trim(),category:(inboxCat==='__await'?'work':inboxCat)};
   if(inboxCat==='__await')(state.awaiting=state.awaiting||[]).push(item);else state.inbox.push(item);
-  save();mainFocus='inboxInput';render();}
+  inboxDraft='';save();mainFocus='inboxInput';render();}
 function setInboxCat(val){inboxCat=val;const el=document.querySelector('.inadd .catpick.sm .picktext');if(el)el.textContent=(val==='__await'?'💳':catIcon(catById(val)));}
 function setAddCat(val){addCat=val;const el=document.querySelector('.addbar .catpick .picktext');if(el)el.textContent=catIcon(catById(val));}
 function findCopilka(id){return state.inbox.find(x=>x.id===id)||(state.backlog||[]).find(x=>x.id===id)||(state.awaiting||[]).find(x=>x.id===id);}
@@ -696,13 +698,15 @@ function openDay(dk){
       <button type="button" class="timepick ${addTime?'':'off'}" onclick="openTimeModal({type:'add'}, ${addTime?`'${addTime}'`:'null'})">🕐 ${addTime||'время'}</button>
       <label class="catpick"><span class="picktext">${catIcon(curCat)}</span>
         <select onchange="setAddCat(this.value)">${catOptions}</select></label>
-      <textarea class="name" id="addName" rows="2" placeholder="Что сделать…"
+      <textarea class="name" id="addName" rows="2" placeholder="Что сделать…" oninput="addDraft=this.value"
         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitAdd('${dk}');}"></textarea>
       <button class="addbtn" onclick="submitAdd('${dk}')">+</button>
     </div><div class="addhint">Enter — добавить, Shift+Enter — новая строка. Время само сдвигается на +1 час.</div></div>`;
 
   const newList=panelEl.querySelector('.tasklist');
   if(newList&&keepScroll)newList.scrollTop=keepScroll;
+  // недописанная задача не теряется при выборе времени, категории и других перерисовках
+  const addEl=document.getElementById('addName');if(addEl&&addDraft)addEl.value=addDraft;
 
   document.getElementById('scrim').classList.add('open');
   panelEl.classList.add('open');
@@ -747,7 +751,7 @@ function taskRow(dk,t){
 function closeDay(){document.getElementById('scrim').classList.remove('open');document.getElementById('panel').classList.remove('open');openDate=null;render();}
 function tapCheck(el,dk,id){el.classList.add('pop');toggleTask(dk,id);setTimeout(()=>openDay(dk),160);render();}
 function submitAdd(dk){const n=document.getElementById('addName');if(!n.value.trim())return;
-  addTask(dk,n.value,addTime,addCat);
+  addTask(dk,n.value,addTime,addCat);addDraft='';
   if(addTime){let[h,m]=addTime.split(':').map(Number);h=(h+1)%24;addTime=pad(h)+':'+pad(m);}
   focusAfter='addName';openDay(dk);render();}
 function toggleCat(id){if(collapsedCats.has(id))collapsedCats.delete(id);else collapsedCats.add(id);openDay(openDate);}

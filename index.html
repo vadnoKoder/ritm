@@ -226,6 +226,9 @@
   .inacts{display:flex;justify-content:flex-end;gap:5px}
   .inrow .inbtn{padding:5px 8px;font-size:11px}
   .inrow .iconbtn{width:26px;height:26px}
+  .inrow .cocaret{margin-right:auto;font-size:12px;color:var(--ink-soft);padding:2px 4px}
+  .inrow .subwrap{margin:2px 0 0 0;padding-left:8px;cursor:default}
+  .inrow .subadd input{min-width:0}
   .dragghost{opacity:.35}
   .dragchosen{box-shadow:0 8px 20px -8px rgba(51,34,102,.45)}
   .inhint{margin-top:8px;font-size:11px;color:var(--ink-soft);text-align:center}
@@ -413,9 +416,10 @@ function toggleTask(dk,id){
 }
 function reward(){state.stats.xp=(state.stats.xp||0)+10;const tk=todayKey();
   if(state.stats.lastDone!==tk){if(state.stats.lastDone===addDays(tk,-1))state.stats.streak=(state.stats.streak||0)+1;else state.stats.streak=1;state.stats.lastDone=tk;}}
-function addTask(dk,title,time,cat){title=(title||'').trim();if(!title)return;
+function copySubs(sub){return (sub||[]).map(s=>({...s}));}
+function addTask(dk,title,time,cat,sub){title=(title||'').trim();if(!title)return;
   if(!state.days[dk])state.days[dk]=[];
-  state.days[dk].push({id:uid(),title,time:time||null,category:cat,done:false,sub:[]});save();}
+  state.days[dk].push({id:uid(),title,time:time||null,category:cat,done:false,sub:copySubs(sub)});save();}
 function deleteTask(dk,id){
   if(id.includes('|')){
     const st=state.recurringState[id]||{};st.deleted=true;state.recurringState[id]=st;
@@ -511,15 +515,31 @@ function render(){
   initInboxDnD();
 }
 function inboxCard(it){
-  const c=catById(it.category);
+  const c=catById(it.category),subs=it.sub||[],exp=expandedTasks.has(it.id);
+  const subHTML=exp?`<div class="subwrap">
+    ${subs.map(s=>`<div class="subitem ${s.done?'done':''}">
+      <button class="sc" onclick="toggleCoSub('${it.id}','${s.id}')">${s.done?'✓':''}</button>
+      ${editingSubId===s.id?`<input class="stedit" id="subedit-${s.id}" value="${esc(s.text)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCoSub('${it.id}','${s.id}')}" onblur="saveCoSub('${it.id}','${s.id}')">`:`<span class="st" ondblclick="editCoSub('${s.id}')">${esc(s.text)}</span>`}
+      <button class="sx" onclick="delCoSub('${it.id}','${s.id}')">✕</button></div>`).join('')}
+    <div class="subadd"><input id="subadd-${it.id}" placeholder="Добавить пункт…" onkeydown="if(event.key==='Enter')addCoSub('${it.id}')">
+      <button onclick="addCoSub('${it.id}')">+</button></div></div>`:'';
   return `<div class="inrow" data-id="${it.id}" style="border-left:4px solid ${c.color}">
     ${editingCopilkaId===it.id?`<input class="coedit" id="coedit-${it.id}" value="${esc(it.title)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCopilka('${it.id}')}" onblur="saveCopilka('${it.id}')">`:`<div class="intitle" ondblclick="editCopilka('${it.id}')">${esc(it.title)}</div>`}
     <div class="inacts">
+      <button class="caret2 cocaret" title="Подпункты" onclick="toggleCoExpand('${it.id}')">${exp?'▾':'▸'}${subs.length?' '+subs.filter(s=>s.done).length+'/'+subs.length:''}</button>
       <button class="inbtn" title="Распределить по дате" onclick='distributePrompt("${it.id}")'>⤳</button>
       <button class="iconbtn" title="Удалить" onclick="delInbox('${it.id}')">🗑</button>
-    </div>
+    </div>${subHTML}
   </div>`;
 }
+/* подпункты карточек копилки */
+function toggleCoExpand(id){if(expandedTasks.has(id))expandedTasks.delete(id);else expandedTasks.add(id);render();}
+function addCoSub(id){const inp=document.getElementById('subadd-'+id);if(!inp)return;const v=inp.value.trim();if(!v)return;
+  const it=findCopilka(id);if(!it)return;it.sub=it.sub||[];it.sub.push({id:uid(),text:v,done:false});save();mainFocus='subadd-'+id;render();}
+function toggleCoSub(id,sid){const it=findCopilka(id);if(!it)return;const s=(it.sub||[]).find(x=>x.id===sid);if(s){s.done=!s.done;save();render();}}
+function delCoSub(id,sid){const it=findCopilka(id);if(!it)return;it.sub=(it.sub||[]).filter(x=>x.id!==sid);save();render();}
+function editCoSub(sid){editingSubId=sid;mainFocus='subedit-'+sid;render();}
+function saveCoSub(id,sid){const inp=document.getElementById('subedit-'+sid);if(!inp)return;editingSubId=null;const v=inp.value.trim();const it=findCopilka(id);if(it){const s=(it.sub||[]).find(x=>x.id===sid);if(s&&v)s.text=v;}save();render();}
 function inboxBlock(){
   const curCat=catById(inboxCat);
   const catOptions=state.categories.map(cc=>`<option value="${cc.id}" ${cc.id===inboxCat?'selected':''}>${cc.name}</option>`).join('')
@@ -570,7 +590,7 @@ function initInboxDnD(){
     _sortables.push(Sortable.create(el,{
       group:'copilka',animation:150,
       delay:180,delayOnTouchOnly:true,touchStartThreshold:8,
-      draggable:'.inrow',filter:'.inbtn,.iconbtn,input',preventOnFilter:false,
+      draggable:'.inrow',filter:'.inbtn,.iconbtn,.cocaret,input,.subwrap',preventOnFilter:false,
       ghostClass:'dragghost',chosenClass:'dragchosen',fallbackOnBody:true,
       onEnd:rebuildCopilkaFromDOM
     }));
@@ -605,7 +625,7 @@ function trashTail(t){deleteTask(t.from,t.id);toast('В корзину');if(open
 function tailToInbox(t){
   if(t.rec){const st=state.recurringState[t.id]||{};st.deleted=true;state.recurringState[t.id]=st;}
   else state.days[t.from]=(state.days[t.from]||[]).filter(x=>x.id!==t.id);
-  state.inbox.push({id:uid(),title:t.title,category:t.category});
+  state.inbox.push({id:uid(),title:t.title,category:t.category,sub:copySubs(t.sub)});
   save();toast('В копилку');if(openDate)openDay(openDate);render();}
 function distributePrompt(id){const it=state.inbox.find(x=>x.id===id)||(state.backlog||[]).find(x=>x.id===id)||(state.awaiting||[]).find(x=>x.id===id);if(!it)return;
   const catOptions=state.categories.map(cc=>`<option value="${cc.id}" ${cc.id===it.category?'selected':''}>${cc.name}</option>`).join('');
@@ -620,7 +640,7 @@ function doDistribute(id){const it=state.inbox.find(x=>x.id===id)||(state.backlo
   const date=document.getElementById('dDate').value||todayKey();
   const time=document.getElementById('dTime').value||null;
   const cat=document.getElementById('dCat').value;
-  addTask(date,it.title,time,cat);
+  addTask(date,it.title,time,cat,it.sub);
   state.inbox=state.inbox.filter(x=>x.id!==id);state.backlog=(state.backlog||[]).filter(x=>x.id!==id);state.awaiting=(state.awaiting||[]).filter(x=>x.id!==id);save();closeModal();
   toast('Задача распределена');render();
 }
@@ -775,7 +795,7 @@ function doMovePrompt(t){const target=document.getElementById('moveTarget').valu
 function moveTaskToCopilka(fromKey,t,target){
   if(t.rec){const st=state.recurringState[t.id]||{};st.deleted=true;state.recurringState[t.id]=st;}
   else state.days[fromKey]=(state.days[fromKey]||[]).filter(x=>x.id!==t.id);
-  const item={id:uid(),title:t.title,category:t.category||'work'};
+  const item={id:uid(),title:t.title,category:t.category||'work',sub:copySubs(t.sub)};
   if(target==='await'){(state.awaiting=state.awaiting||[]).push(item);}
   else if(target==='backlog'){(state.backlog=state.backlog||[]).push(item);}
   else if(target==='inbox:personal'){item.category='personal';(state.inbox=state.inbox||[]).push(item);}

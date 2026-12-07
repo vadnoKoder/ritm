@@ -435,7 +435,10 @@ function deleteTask(dk,id){
 function setTaskTime(dk,id,val){const t=findTask(dk,id);if(t){t.time=val||null;save();openDay(dk);}}
 function setTaskCategory(dk,id,val){const t=findTask(dk,id);if(t){t.category=val;save();openDay(dk);render();}}
 function editTaskTitle(dk,id){editingTaskId=id;focusAfter='edit-'+id;openDay(dk);}
-function saveTaskTitle(dk,id){const inp=document.getElementById('edit-'+id);if(!inp)return;editingTaskId=null;const v=inp.value.trim();const t=findTask(dk,id);if(t&&v)t.title=v;save();openDay(dk);render();}
+function saveTaskTitle(dk,id){const inp=document.getElementById('edit-'+id);if(!inp)return;editingTaskId=null;const v=inp.value.trim();
+  if(id.includes('|')){const rule=state.recurring.find(r=>r.id===id.split('|')[0]);if(rule&&v)rule.title=v;}
+  else{const t=findTask(dk,id);if(t&&v)t.title=v;}
+  save();openDay(dk);render();}
 function editSub(dk,tid,sid){editingSubId=sid;focusAfter='subedit-'+sid;openDay(dk);}
 function saveSub(dk,tid,sid){const inp=document.getElementById('subedit-'+sid);if(!inp)return;editingSubId=null;const v=inp.value.trim();const t=findTask(dk,tid);if(t){const s=(t.sub||[]).find(x=>x.id===sid);if(s&&v)s.text=v;}save();openDay(dk);render();}
 
@@ -731,9 +734,10 @@ function taskRow(dk,t){
   const catPick=t.rec
     ? `<span class="catemo" title="${esc(cat.name)}">${catIcon(cat)}</span>`
     : `<label class="catemo catpickmini" title="Сменить категорию"><span class="picktext">${catIcon(cat)}</span><select onchange="setTaskCategory('${dk}','${t.id}',this.value)">${catOpts}</select></label>`;
-  const nameHTML=(!t.rec && editingTaskId===t.id)
+  // двойной клик открывает текст в поле: можно выделить и скопировать (повторяющаяся — тоже; правка меняет правило во всех днях)
+  const nameHTML=(editingTaskId===t.id)
     ? `<input class="nameedit" id="edit-${t.id}" value="${esc(t.title)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveTaskTitle('${dk}','${t.id}')}" onblur="saveTaskTitle('${dk}','${t.id}')">`
-    : (t.rec ? `<span class="name">${esc(t.title)} 🔁</span>` : `<span class="name" ondblclick="editTaskTitle('${dk}','${t.id}')">${esc(t.title)}</span>`);
+    : (t.rec ? `<span class="name" title="Двойной клик — открыть. Правка меняет задачу во всех днях" ondblclick="editTaskTitle('${dk}','${t.id}')">${esc(t.title)} 🔁</span>` : `<span class="name" ondblclick="editTaskTitle('${dk}','${t.id}')">${esc(t.title)}</span>`);
   const waitBtn=t.rec?'':`<button class="iconbtn" title="${t.waiting?'Вернуть в активные':'Ожидаю ответа — отправить вниз'}" onclick="toggleWaiting('${dk}','${t.id}')">${t.waiting?'↩':'⏳'}</button>`;
   return `<div class="task ${t.done?'done':''}${t.waiting?' waiting':''}" data-id="${t.id}">
     <span class="catbar" style="background:${cat.color}"></span>

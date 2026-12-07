@@ -250,6 +250,7 @@
   .wdbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
   .nameedit{flex:1;min-width:100px;font-weight:700;font-size:14.5px;border:1.5px solid var(--accent);border-radius:8px;padding:4px 8px;background:#fff;font-family:inherit}
   .nameedit:focus{outline:none}
+  a.tlink{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all;cursor:pointer}
   .stedit{flex:1;min-width:0;font-size:13px;font-weight:600;border:1.5px solid var(--accent);border-radius:7px;padding:3px 7px;background:#fff;font-family:inherit}
   .stedit:focus{outline:none}
   .coedit{width:100%;font-size:13px;font-weight:700;border:1.5px solid var(--accent);border-radius:8px;padding:5px 7px;background:#fff;font-family:inherit;min-width:0}
@@ -524,12 +525,12 @@ function inboxCard(it){
   const subHTML=exp?`<div class="subwrap">
     ${subs.map(s=>`<div class="subitem ${s.done?'done':''}">
       <button class="sc" onclick="toggleCoSub('${it.id}','${s.id}')">${s.done?'✓':''}</button>
-      ${editingSubId===s.id?`<input class="stedit" id="subedit-${s.id}" value="${esc(s.text)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCoSub('${it.id}','${s.id}')}" onblur="saveCoSub('${it.id}','${s.id}')">`:`<span class="st" ondblclick="editCoSub('${s.id}')">${esc(s.text)}</span>`}
+      ${editingSubId===s.id?`<input class="stedit" id="subedit-${s.id}" value="${esc(s.text)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCoSub('${it.id}','${s.id}')}" onblur="saveCoSub('${it.id}','${s.id}')">`:`<span class="st" ondblclick="editCoSub('${s.id}')">${linkify(s.text)}</span>`}
       <button class="sx" onclick="delCoSub('${it.id}','${s.id}')">✕</button></div>`).join('')}
     <div class="subadd"><input id="subadd-${it.id}" placeholder="Добавить пункт…" onkeydown="if(event.key==='Enter')addCoSub('${it.id}')">
       <button onclick="addCoSub('${it.id}')">+</button></div></div>`:'';
   return `<div class="inrow" data-id="${it.id}" style="border-left:4px solid ${c.color}">
-    ${editingCopilkaId===it.id?`<input class="coedit" id="coedit-${it.id}" value="${esc(it.title)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCopilka('${it.id}')}" onblur="saveCopilka('${it.id}')">`:`<div class="intitle" ondblclick="editCopilka('${it.id}')">${esc(it.title)}</div>`}
+    ${editingCopilkaId===it.id?`<input class="coedit" id="coedit-${it.id}" value="${esc(it.title)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCopilka('${it.id}')}" onblur="saveCopilka('${it.id}')">`:`<div class="intitle" ondblclick="editCopilka('${it.id}')">${linkify(it.title)}</div>`}
     <div class="inacts">
       <button class="caret2 cocaret" title="Подпункты" onclick="toggleCoExpand('${it.id}')">${exp?'▾':'▸'}${subs.length?' '+subs.filter(s=>s.done).length+'/'+subs.length:''}</button>
       <button class="inbtn" title="Распределить по дате" onclick='distributePrompt("${it.id}")'>⤳</button>
@@ -595,7 +596,7 @@ function initInboxDnD(){
     _sortables.push(Sortable.create(el,{
       group:'copilka',animation:150,
       delay:180,delayOnTouchOnly:true,touchStartThreshold:8,
-      draggable:'.inrow',filter:'.inbtn,.iconbtn,.cocaret,input,.subwrap',preventOnFilter:false,
+      draggable:'.inrow',filter:'.inbtn,.iconbtn,.cocaret,input,.subwrap,a',preventOnFilter:false,
       ghostClass:'dragghost',chosenClass:'dragchosen',fallbackOnBody:true,
       onEnd:rebuildCopilkaFromDOM
     }));
@@ -723,7 +724,7 @@ function taskRow(dk,t){
   const subHTML=exp&&canSub?`<div class="subwrap">
     ${subs.map(s=>`<div class="subitem ${s.done?'done':''}">
       <button class="sc" onclick="toggleSub('${dk}','${t.id}','${s.id}')">${s.done?'✓':''}</button>
-      ${editingSubId===s.id?`<input class="stedit" id="subedit-${s.id}" value="${esc(s.text)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSub('${dk}','${t.id}','${s.id}')}" onblur="saveSub('${dk}','${t.id}','${s.id}')">`:`<span class="st" ondblclick="editSub('${dk}','${t.id}','${s.id}')">${esc(s.text)}</span>`}
+      ${editingSubId===s.id?`<input class="stedit" id="subedit-${s.id}" value="${esc(s.text)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSub('${dk}','${t.id}','${s.id}')}" onblur="saveSub('${dk}','${t.id}','${s.id}')">`:`<span class="st" ondblclick="editSub('${dk}','${t.id}','${s.id}')">${linkify(s.text)}</span>`}
       <button class="sx" onclick="delSub('${dk}','${t.id}','${s.id}')">✕</button></div>`).join('')}
     <div class="subadd"><input id="subadd-${t.id}" placeholder="Добавить пункт…" onkeydown="if(event.key==='Enter')addSub('${dk}','${t.id}')">
       <button onclick="addSub('${dk}','${t.id}')">+</button></div></div>`:'';
@@ -737,7 +738,7 @@ function taskRow(dk,t){
   // двойной клик открывает текст в поле: можно выделить и скопировать (повторяющаяся — тоже; правка меняет правило во всех днях)
   const nameHTML=(editingTaskId===t.id)
     ? `<input class="nameedit" id="edit-${t.id}" value="${esc(t.title)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveTaskTitle('${dk}','${t.id}')}" onblur="saveTaskTitle('${dk}','${t.id}')">`
-    : (t.rec ? `<span class="name" title="Двойной клик — открыть. Правка меняет задачу во всех днях" ondblclick="editTaskTitle('${dk}','${t.id}')">${esc(t.title)} 🔁</span>` : `<span class="name" ondblclick="editTaskTitle('${dk}','${t.id}')">${esc(t.title)}</span>`);
+    : (t.rec ? `<span class="name" title="Двойной клик — открыть. Правка меняет задачу во всех днях" ondblclick="editTaskTitle('${dk}','${t.id}')">${linkify(t.title)} 🔁</span>` : `<span class="name" ondblclick="editTaskTitle('${dk}','${t.id}')">${linkify(t.title)}</span>`);
   const waitBtn=t.rec?'':`<button class="iconbtn" title="${t.waiting?'Вернуть в активные':'Ожидаю ответа — отправить вниз'}" onclick="toggleWaiting('${dk}','${t.id}')">${t.waiting?'↩':'⏳'}</button>`;
   return `<div class="task ${t.done?'done':''}${t.waiting?' waiting':''}" data-id="${t.id}">
     <span class="catbar" style="background:${cat.color}"></span>
@@ -767,7 +768,7 @@ function initDayDnD(dk){
   const el=document.getElementById('dayActive');if(!el)return;
   _daySortable=Sortable.create(el,{
     animation:150,delay:180,delayOnTouchOnly:true,touchStartThreshold:8,
-    draggable:'.task',filter:'button,input,select,.catemo',preventOnFilter:false,
+    draggable:'.task',filter:'button,input,select,.catemo,a',preventOnFilter:false,
     ghostClass:'dragghost',chosenClass:'dragchosen',
     onEnd:()=>reorderDayTimes(dk)
   });
@@ -996,6 +997,19 @@ let toastT=null;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
 function enc(o){return JSON.stringify(o).replace(/'/g,'&#39;').replace(/"/g,'&quot;');}
+/* ссылки в тексте задач: один клик — открыть в новой вкладке; двойной клик — открыть саму задачу, вкладка не открывается */
+const URL_RE=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+function linkify(s){s=String(s==null?'':s);let out='',last=0;
+  s.replace(URL_RE,(m,_g,off)=>{let url=m,tail='';
+    while(/[.,;:!?»…]$/.test(url)||(/\)$/.test(url)&&!url.includes('('))){tail=url.slice(-1)+tail;url=url.slice(0,-1);}
+    const href=/^www\./i.test(url)?'https://'+url:url;
+    out+=esc(s.slice(last,off))+`<a class="tlink" href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="linkClick(event,this)">${esc(url)}</a>`+esc(tail);
+    last=off+m.length;return m;});
+  return out+esc(s.slice(last));}
+let _linkT=null;
+function linkClick(e,a){e.preventDefault();clearTimeout(_linkT);
+  if(e.detail>1)return; // второй клик двойного — это «открыть задачу»
+  const href=a.href;_linkT=setTimeout(()=>window.open(href,'_blank','noopener'),400);}
 
 function shiftMonth(n){viewMonth+=n;if(viewMonth<0){viewMonth=11;viewYear--;}if(viewMonth>11){viewMonth=0;viewYear++;}render();}
 function goToday(){const d=new Date();viewYear=d.getFullYear();viewMonth=d.getMonth();render();openDay(todayKey());}

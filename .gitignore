@@ -1,0 +1,7 @@
+# Локальные рабочие файлы — не публиковать (репозиторий открытый)
+.claude/
+.mcp.json
+HANDOFF.md
+NEXT-STEPS.md
+tracker-data.json
+.env*
